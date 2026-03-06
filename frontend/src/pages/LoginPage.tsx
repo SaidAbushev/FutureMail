@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
@@ -14,20 +15,21 @@ import {
   InputAdornment,
   IconButton,
 } from '@mui/material'
-import { Visibility, VisibilityOff, Login } from '@mui/icons-material'
+import { Visibility, VisibilityOff, Lock } from '@mui/icons-material'
 import { useAuth } from '@/contexts/AuthContext'
-
-const schema = yup.object({
-  username: yup.string().required('Username is required'),
-  password: yup.string().required('Password is required'),
-})
-
-type FormData = yup.InferType<typeof schema>
 
 function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const { user, login } = useAuth()
+  const { t } = useTranslation()
+
+  const schema = yup.object({
+    email: yup.string().email(t('auth.errors.emailInvalid')).required(t('auth.errors.emailRequired')),
+    password: yup.string().required(t('auth.errors.passwordRequired')),
+  })
+
+  type FormData = yup.InferType<typeof schema>
 
   const {
     register,
@@ -37,16 +39,14 @@ function LoginPage() {
     resolver: yupResolver(schema),
   })
 
-  if (user) {
-    return <Navigate to="/dashboard" replace />
-  }
+  if (user) return <Navigate to="/dashboard" replace />
 
   const onSubmit = async (data: FormData) => {
     try {
       setError('')
-      await login(data.username, data.password)
+      await login(data.email, data.password)
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to login')
+      setError(err.response?.data?.detail || t('auth.errors.loginFailed'))
     }
   }
 
@@ -54,21 +54,21 @@ function LoginPage() {
     <Container component="main" maxWidth="xs">
       <Box
         sx={{
-          marginTop: 8,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
+          width: '100%',
         }}
       >
-        <Paper elevation={3} sx={{ padding: 4, width: '100%' }}>
+        <Paper elevation={0} sx={{ p: { xs: 3, sm: 4 }, width: '100%' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <Login sx={{ fontSize: 48, color: 'primary.main', mb: 2 }} />
-            <Typography component="h1" variant="h5">
-              Sign In
+            <Lock sx={{ fontSize: 40, color: 'primary.main', mb: 2 }} />
+            <Typography component="h1" variant="h5" sx={{ fontWeight: 700 }}>
+              {t('auth.signIn')}
             </Typography>
           </Box>
 
-          <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ mt: 1 }}>
+          <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ mt: 3 }}>
             {error && (
               <Alert severity="error" sx={{ mb: 2 }}>
                 {error}
@@ -79,20 +79,20 @@ function LoginPage() {
               margin="normal"
               required
               fullWidth
-              id="username"
-              label="Username"
-              autoComplete="username"
+              id="email"
+              label={t('auth.email')}
+              autoComplete="email"
               autoFocus
-              {...register('username')}
-              error={!!errors.username}
-              helperText={errors.username?.message}
+              {...register('email')}
+              error={!!errors.email}
+              helperText={errors.email?.message}
             />
 
             <TextField
               margin="normal"
               required
               fullWidth
-              label="Password"
+              label={t('auth.password')}
               type={showPassword ? 'text' : 'password'}
               id="password"
               autoComplete="current-password"
@@ -103,7 +103,7 @@ function LoginPage() {
                 endAdornment: (
                   <InputAdornment position="end">
                     <IconButton
-                      aria-label="toggle password visibility"
+                      aria-label={t('common.togglePassword')}
                       onClick={() => setShowPassword(!showPassword)}
                       edge="end"
                     >
@@ -118,17 +118,17 @@ function LoginPage() {
               type="submit"
               fullWidth
               variant="contained"
-              sx={{ mt: 3, mb: 2 }}
+              sx={{ mt: 3, mb: 2, py: 1.5 }}
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Signing in...' : 'Sign In'}
+              {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
             </Button>
 
             <Box sx={{ textAlign: 'center' }}>
-              <Typography variant="body2">
-                Don't have an account?{' '}
-                <Link to="/register" style={{ color: 'primary.main' }}>
-                  Sign Up
+              <Typography variant="body2" color="text.secondary">
+                {t('auth.noAccount')}{' '}
+                <Link to="/register" style={{ color: 'inherit', fontWeight: 600 }}>
+                  {t('auth.signUp')}
                 </Link>
               </Typography>
             </Box>

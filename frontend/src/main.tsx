@@ -2,13 +2,14 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ThemeProvider } from '@mui/material/styles'
-import CssBaseline from '@mui/material/CssBaseline'
 import { LocalizationProvider } from '@mui/x-date-pickers'
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns'
+import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFnsV3'
+import { useTranslation } from 'react-i18next'
 
 import App from './App'
-import theme from './styles/theme'
+import { AppThemeProvider } from './contexts/ThemeContext'
+import { getDateLocale } from './utils/date'
+import './i18n'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,16 +21,24 @@ const queryClient = new QueryClient({
   },
 })
 
+function LocalizedApp() {
+  const { i18n } = useTranslation()
+  const dateLocale = getDateLocale()
+
+  return (
+    <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={dateLocale} key={i18n.language}>
+      <App />
+    </LocalizationProvider>
+  )
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <ThemeProvider theme={theme}>
-          <CssBaseline />
-          <LocalizationProvider dateAdapter={AdapterDateFns}>
-            <App />
-          </LocalizationProvider>
-        </ThemeProvider>
+        <AppThemeProvider>
+          <LocalizedApp />
+        </AppThemeProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>

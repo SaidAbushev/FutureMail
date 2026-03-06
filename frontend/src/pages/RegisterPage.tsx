@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
@@ -17,23 +18,22 @@ import {
 import { Visibility, VisibilityOff, PersonAdd } from '@mui/icons-material'
 import { useAuth } from '@/contexts/AuthContext'
 
-const schema = yup.object({
-  email: yup.string().email('Invalid email').required('Email is required'),
-  username: yup.string().min(3, 'Username must be at least 3 characters').required('Username is required'),
-  password: yup.string().min(8, 'Password must be at least 8 characters').required('Password is required'),
-  confirmPassword: yup
-    .string()
-    .oneOf([yup.ref('password')], 'Passwords must match')
-    .required('Confirm password is required'),
-  fullName: yup.string(),
-})
-
-type FormData = yup.InferType<typeof schema>
-
 function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const { user, register: registerUser } = useAuth()
+  const { t } = useTranslation()
+
+  const schema = yup.object({
+    email: yup.string().email(t('auth.errors.emailInvalid')).required(t('auth.errors.emailRequired')),
+    password: yup.string().min(8, t('auth.errors.passwordMin')).required(t('auth.errors.passwordRequired')),
+    confirmPassword: yup
+      .string()
+      .oneOf([yup.ref('password')], t('auth.errors.passwordMatch'))
+      .required(t('auth.errors.confirmRequired')),
+  })
+
+  type FormData = yup.InferType<typeof schema>
 
   const {
     register,
@@ -43,16 +43,14 @@ function RegisterPage() {
     resolver: yupResolver(schema),
   })
 
-  if (user) {
-    return <Navigate to="/dashboard" replace />
-  }
+  if (user) return <Navigate to="/dashboard" replace />
 
   const onSubmit = async (data: FormData) => {
     try {
       setError('')
-      await registerUser(data.email, data.username, data.password, data.fullName)
+      await registerUser(data.email, data.password)
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to register')
+      setError(err.response?.data?.detail || t('auth.errors.registerFailed'))
     }
   }
 
@@ -60,21 +58,21 @@ function RegisterPage() {
     <Container component="main" maxWidth="xs">
       <Box
         sx={{
-          marginTop: 8,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
+          width: '100%',
         }}
       >
-        <Paper elevation={3} sx={{ padding: 4, width: '100%' }}>
+        <Paper elevation={0} sx={{ p: { xs: 3, sm: 4 }, width: '100%' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <PersonAdd sx={{ fontSize: 48, color: 'primary.main', mb: 2 }} />
-            <Typography component="h1" variant="h5">
-              Sign Up
+            <PersonAdd sx={{ fontSize: 40, color: 'primary.main', mb: 2 }} />
+            <Typography component="h1" variant="h5" sx={{ fontWeight: 700 }}>
+              {t('auth.signUp')}
             </Typography>
           </Box>
 
-          <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ mt: 1 }}>
+          <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ mt: 3 }}>
             {error && (
               <Alert severity="error" sx={{ mb: 2 }}>
                 {error}
@@ -86,7 +84,7 @@ function RegisterPage() {
               required
               fullWidth
               id="email"
-              label="Email Address"
+              label={t('auth.email')}
               autoComplete="email"
               autoFocus
               {...register('email')}
@@ -98,30 +96,7 @@ function RegisterPage() {
               margin="normal"
               required
               fullWidth
-              id="username"
-              label="Username"
-              autoComplete="username"
-              {...register('username')}
-              error={!!errors.username}
-              helperText={errors.username?.message}
-            />
-
-            <TextField
-              margin="normal"
-              fullWidth
-              id="fullName"
-              label="Full Name (Optional)"
-              autoComplete="name"
-              {...register('fullName')}
-              error={!!errors.fullName}
-              helperText={errors.fullName?.message}
-            />
-
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              label="Password"
+              label={t('auth.password')}
               type={showPassword ? 'text' : 'password'}
               id="password"
               autoComplete="new-password"
@@ -132,7 +107,7 @@ function RegisterPage() {
                 endAdornment: (
                   <InputAdornment position="end">
                     <IconButton
-                      aria-label="toggle password visibility"
+                      aria-label={t('common.togglePassword')}
                       onClick={() => setShowPassword(!showPassword)}
                       edge="end"
                     >
@@ -147,7 +122,7 @@ function RegisterPage() {
               margin="normal"
               required
               fullWidth
-              label="Confirm Password"
+              label={t('auth.confirmPassword')}
               type={showPassword ? 'text' : 'password'}
               id="confirmPassword"
               autoComplete="new-password"
@@ -160,17 +135,17 @@ function RegisterPage() {
               type="submit"
               fullWidth
               variant="contained"
-              sx={{ mt: 3, mb: 2 }}
+              sx={{ mt: 3, mb: 2, py: 1.5 }}
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Creating Account...' : 'Sign Up'}
+              {isSubmitting ? t('auth.creatingAccount') : t('auth.signUp')}
             </Button>
 
             <Box sx={{ textAlign: 'center' }}>
-              <Typography variant="body2">
-                Already have an account?{' '}
-                <Link to="/login" style={{ color: 'primary.main' }}>
-                  Sign In
+              <Typography variant="body2" color="text.secondary">
+                {t('auth.hasAccount')}{' '}
+                <Link to="/login" style={{ color: 'inherit', fontWeight: 600 }}>
+                  {t('auth.signIn')}
                 </Link>
               </Typography>
             </Box>

@@ -6,13 +6,12 @@ from celery.schedules import crontab
 from app.core.config import settings
 
 celery_app = Celery(
-    "futuremail",
+    "timecapsule",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
     include=["app.tasks"]
 )
 
-# Configure Celery
 celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],
@@ -21,30 +20,23 @@ celery_app.conf.update(
     enable_utc=True,
 )
 
-# Configure periodic tasks
 celery_app.conf.beat_schedule = {
-    "check-scheduled-capsules": {
-        "task": "app.tasks.check_and_deliver_capsules",
-        "schedule": crontab(minute="*/5"),  # Run every 5 minutes
+    "check-capsule-open-dates": {
+        "task": "app.tasks.check_capsule_open_dates",
+        "schedule": crontab(minute="*/5"),
     },
 }
 
-# Task to check and deliver scheduled capsules
+
 @celery_app.task
-def check_and_deliver_capsules():
-    """Check for scheduled capsules and deliver them."""
-    from app.services.capsule import capsule_service
-    from app.services.email import send_capsule_email
-    from app.db.database import AsyncSessionLocal
-    import asyncio
+def check_capsule_open_dates():
+    """Check sealed capsules with open_at dates that have passed."""
+    # TODO: implement auto-open logic for capsules with open_at_enabled
+    pass
 
-    async def deliver():
-        async with AsyncSessionLocal() as db:
-            capsules = await capsule_service.get_scheduled(db)
-            for capsule in capsules:
-                # Send email
-                await send_capsule_email(capsule)
-                # Mark as delivered
-                await capsule_service.mark_delivered(db, capsule_id=capsule.id)
 
-    asyncio.run(deliver())
+@celery_app.task
+def send_notification_email(to_email: str, subject: str, body: str):
+    """Send notification email (invitations, state transitions, etc.)."""
+    # TODO: implement email sending via aiosmtplib
+    pass

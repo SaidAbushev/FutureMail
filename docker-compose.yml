@@ -1,12 +1,10 @@
-version: '3.8'
-
 services:
   # PostgreSQL Database
   postgres:
     image: postgres:16-alpine
-    container_name: futuremail-postgres
+    container_name: timecapsule-postgres
     environment:
-      POSTGRES_DB: futuremail
+      POSTGRES_DB: timecapsule
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
     volumes:
@@ -14,9 +12,9 @@ services:
     ports:
       - "5432:5432"
     networks:
-      - futuremail-network
+      - timecapsule-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d timecapsule"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -24,39 +22,59 @@ services:
   # Redis for caching and background tasks
   redis:
     image: redis:7-alpine
-    container_name: futuremail-redis
+    container_name: timecapsule-redis
     ports:
       - "6379:6379"
     networks:
-      - futuremail-network
+      - timecapsule-network
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
 
+  # Run Alembic migrations before backend starts
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: timecapsule-migrate
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://postgres:password@postgres/timecapsule"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - timecapsule-network
+    command: alembic upgrade head
+    restart: "no"
+
   # Backend FastAPI application
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: futuremail-backend
+    container_name: timecapsule-backend
     environment:
-      DATABASE_URL: "postgresql+asyncpg://postgres:password@postgres/futuremail"
+      DATABASE_URL: "postgresql+asyncpg://postgres:password@postgres/timecapsule"
       REDIS_URL: "redis://redis:6379"
       SECRET_KEY: "your-secret-key-here-change-in-production"
-      BACKEND_CORS_ORIGINS: '["http://localhost:3000","http://frontend:3000"]'
+      PROJECT_NAME: "Time Capsule"
+      ACCESS_TOKEN_EXPIRE_MINUTES: "30"
+      REFRESH_TOKEN_EXPIRE_DAYS: "7"
+      BACKEND_CORS_ORIGINS: '["http://localhost:3000","http://localhost:5173","http://frontend:3000"]'
+      FRONTEND_URL: "http://localhost:3000"
     volumes:
       - ./backend:/app
     ports:
       - "8000:8000"
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks:
-      - futuremail-network
+      - timecapsule-network
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   # Frontend React application
@@ -64,9 +82,10 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: futuremail-frontend
+    container_name: timecapsule-frontend
     environment:
-      VITE_API_URL: http://localhost:8000
+      VITE_API_URL: "http://localhost:8000"
+      VITE_APP_NAME: "Time Capsule"
     volumes:
       - ./frontend:/app
       - /app/node_modules
@@ -75,51 +94,53 @@ services:
     depends_on:
       - backend
     networks:
-      - futuremail-network
-    command: npm run dev
+      - timecapsule-network
+    command: npm run dev -- --host 0.0.0.0 --port 3000
 
   # Celery Worker for background tasks
   celery:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: futuremail-celery
+    container_name: timecapsule-celery
     environment:
-      DATABASE_URL: "postgresql+asyncpg://postgres:password@postgres/futuremail"
+      DATABASE_URL: "postgresql+asyncpg://postgres:password@postgres/timecapsule"
       REDIS_URL: "redis://redis:6379"
+      SECRET_KEY: "your-secret-key-here-change-in-production"
     volumes:
       - ./backend:/app
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks:
-      - futuremail-network
-    command: celery -A app.core.celery worker --loglevel=info
+      - timecapsule-network
+    command: celery -A app.core.celery:celery_app worker --loglevel=info
 
-  # Celery Beat for scheduled tasks
+  # Celery Beat for scheduled tasks (capsule open date checks)
   celery-beat:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: futuremail-celery-beat
+    container_name: timecapsule-celery-beat
     environment:
-      DATABASE_URL: "postgresql+asyncpg://postgres:password@postgres/futuremail"
+      DATABASE_URL: "postgresql+asyncpg://postgres:password@postgres/timecapsule"
       REDIS_URL: "redis://redis:6379"
+      SECRET_KEY: "your-secret-key-here-change-in-production"
     volumes:
       - ./backend:/app
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks:
-      - futuremail-network
-    command: celery -A app.core.celery beat --loglevel=info
+      - timecapsule-network
+    command: celery -A app.core.celery:celery_app beat --loglevel=info
 
 networks:
-  futuremail-network:
+  timecapsule-network:
     driver: bridge
 
 volumes:

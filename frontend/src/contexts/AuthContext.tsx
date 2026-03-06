@@ -6,8 +6,8 @@ import { User } from '@/types/user'
 interface AuthContextType {
   user: User | null
   loading: boolean
-  login: (username: string, password: string) => Promise<void>
-  register: (email: string, username: string, password: string, fullName?: string) => Promise<void>
+  login: (email: string, password: string) => Promise<void>
+  register: (email: string, password: string) => Promise<void>
   logout: () => void
   updateUser: (user: User) => void
 }
@@ -25,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authService.getCurrentUser()
         .then(setUser)
         .catch(() => {
-          localStorage.removeItem('token')
+          authService.logout()
         })
         .finally(() => setLoading(false))
     } else {
@@ -33,21 +33,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const login = async (username: string, password: string) => {
-    const { access_token, user } = await authService.login(username, password)
-    localStorage.setItem('token', access_token)
-    setUser(user)
+  const login = async (email: string, password: string) => {
+    const result = await authService.login(email, password)
+    setUser(result.user)
     navigate('/dashboard')
   }
 
-  const register = async (email: string, username: string, password: string, fullName?: string) => {
-    const newUser = await authService.register(email, username, password, fullName)
-    // Auto-login after registration
-    await login(username, password)
+  const register = async (email: string, password: string) => {
+    await authService.register(email, password)
+    await login(email, password)
   }
 
   const logout = () => {
-    localStorage.removeItem('token')
+    authService.logout()
     setUser(null)
     navigate('/login')
   }

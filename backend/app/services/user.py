@@ -18,19 +18,11 @@ class UserService(CRUDBase[User, UserCreate, UserUpdate]):
         result = await db.execute(select(User).where(User.email == email))
         return result.scalar_one_or_none()
 
-    async def get_by_username(self, db: AsyncSession, *, username: str) -> Optional[User]:
-        """Get user by username."""
-        result = await db.execute(select(User).where(User.username == username))
-        return result.scalar_one_or_none()
-
     async def create(self, db: AsyncSession, *, obj_in: UserCreate) -> User:
         """Create new user with hashed password."""
         db_obj = User(
             email=obj_in.email,
-            username=obj_in.username,
             hashed_password=get_password_hash(obj_in.password),
-            full_name=obj_in.full_name,
-            is_active=obj_in.is_active,
         )
         db.add(db_obj)
         await db.commit()
@@ -41,7 +33,8 @@ class UserService(CRUDBase[User, UserCreate, UserUpdate]):
         self, db: AsyncSession, *, db_obj: User, obj_in: UserUpdate
     ) -> User:
         """Update user."""
-        update_data = obj_in.dict(exclude_unset=True)
+        update_data = obj_in.model_dump(exclude_unset=True)
+        update_data.pop("current_password", None)
         if "password" in update_data:
             hashed_password = get_password_hash(update_data["password"])
             del update_data["password"]
@@ -49,10 +42,10 @@ class UserService(CRUDBase[User, UserCreate, UserUpdate]):
         return await super().update(db, db_obj=db_obj, obj_in=update_data)
 
     async def authenticate(
-        self, db: AsyncSession, *, username: str, password: str
+        self, db: AsyncSession, *, email: str, password: str
     ) -> Optional[User]:
-        """Authenticate user."""
-        user = await self.get_by_username(db, username=username)
+        """Authenticate user by email."""
+        user = await self.get_by_email(db, email=email)
         if not user:
             return None
         if not verify_password(password, user.hashed_password):

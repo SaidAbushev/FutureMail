@@ -1,239 +1,282 @@
-# FutureMail - Time Capsule Messaging Platform
+# Time Capsule — сервис коллективных зашифрованных посланий
 
-FutureMail is a web application that allows users to create time capsules and send messages to the future. Users can write messages, set delivery dates, and have them automatically delivered via email at the scheduled time.
+Веб-приложение для создания коллективных зашифрованных «капсул времени». Участники оставляют сообщения, которые шифруются на клиенте (AES-256-GCM), а мастер-ключ расщепляется по схеме Шамира (k-of-n). Капсула открывается только когда достаточное количество участников предоставят свои секреты.
 
-## Features
+## Возможности
 
-- **User Authentication**: Secure registration and login system
-- **Time Capsules**: Create and schedule messages for future delivery
-- **Email Delivery**: Automatic email delivery at scheduled times
-- **Public Capsules**: Share public messages with the community
-- **Dashboard**: Manage all your time capsules in one place
-- **Responsive Design**: Works on desktop and mobile devices
+- **Сквозное шифрование** — сообщения шифруются в браузере (AES-256-GCM), сервер никогда не видит открытый текст
+- **Пороговая криптография** — мастер-ключ разделяется по схеме Шамира (k-of-n), для открытия нужно согласие k из n участников
+- **Коллективные капсулы** — каждый участник оставляет своё послание и хранит свой секрет
+- **Управление временем** — можно задать дату автоматического открытия капсулы
+- **Машина состояний** — капсула проходит стадии: приглашение → сбор сообщений → сбор депозитов → запечатана → открыта
+- **Аудит-лог** — все действия с капсулой фиксируются
+- **JWT с refresh-токенами** — access-токен 30 мин, refresh 7 дней
+- **Argon2id** — хэширование паролей и деривация ключей
 
-## Tech Stack
+## Стек технологий
 
-### Backend
-- **FastAPI**: Modern, fast Python web framework
-- **PostgreSQL**: Relational database
-- **SQLAlchemy**: ORM for database operations
-- **Redis**: Caching and background task queue
-- **Celery**: Distributed task queue for scheduled deliveries
-- **Alembic**: Database migrations
+### Бэкенд
+- **Python 3.13+** / **FastAPI** — асинхронный веб-фреймворк
+- **SQLAlchemy 2.0** (async) — ORM
+- **PostgreSQL 16** — база данных
+- **Alembic** — миграции
+- **Redis 7** — кэш и очередь задач
+- **Celery** — фоновые задачи (проверка дат открытия, уведомления)
+- **argon2-cffi** — хэширование паролей (Argon2id)
+- **cryptography** — AES-256-GCM, Shamir SSS на сервере
 
-### Frontend
-- **React 18**: UI library
-- **TypeScript**: Type-safe JavaScript
-- **Vite**: Fast build tool
-- **Material-UI**: React component library
-- **React Router**: Client-side routing
-- **React Query**: Server state management
-- **Axios**: HTTP client
+### Фронтенд
+- **React 18** / **TypeScript** / **Vite**
+- **Material UI 6** — компоненты
+- **React Query** — серверное состояние
+- **React Router 6** — маршрутизация
+- **Web Crypto API** — AES-256-GCM шифрование в браузере
+- **Shamir SSS** — реализация на BigInt, совместимая с бэкендом
 
-## Prerequisites
+## Архитектура
+
+### Модель доверия
+Сервер хранит только шифротексты. Мастер-ключ существует только в памяти клиентов. Компрометация базы данных не раскрывает содержимое сообщений.
+
+### Машина состояний капсулы
+
+```
+INVITATION → MESSAGE_COLLECTION → DEPOSIT_COLLECTION → SEALED → OPENED
+     ↓              ↓                     ↓                ↓
+  CANCELLED      CANCELLED            CANCELLED        CANCELLED
+```
+
+### Схема Шамира
+- Создатель задаёт порог k (минимум 2)
+- При запечатывании мастер-ключ разбивается на n долей
+- Каждый участник шифрует свою долю своим паролем
+- Для открытия нужно минимум k правильных секретов
+
+## Требования
 
 - Python 3.13+
 - Node.js 20+
 - PostgreSQL 16+
 - Redis 7+
-- Docker and Docker Compose (optional)
+- Docker и Docker Compose (опционально)
 
-## Quick Start
+## Быстрый старт
 
-### Using Docker (Recommended)
+### Через Docker (рекомендуется)
 
-1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/futuremail.git
-cd futuremail
-```
+# Клонируем
+git clone https://github.com/yourusername/timecapsule.git
+cd timecapsule
 
-2. Create environment files:
-```bash
-make env-backend
-make env-frontend
-# Edit the .env files with your configuration
-```
+# Создаём .env файлы
+make env
 
-3. Start all services:
-```bash
+# Запускаем все сервисы (postgres, redis, миграции, бэкенд, фронтенд, celery)
 make docker-up
 ```
 
-The application will be available at:
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000
-- API Documentation: http://localhost:8000/docs
+Приложение будет доступно:
+- Фронтенд: http://localhost:3000
+- API: http://localhost:8000
+- Документация API: http://localhost:8000/docs
 
-### Manual Installation
+### Ручная установка
 
-#### Backend Setup
+#### Бэкенд
 
-1. Create Python virtual environment:
 ```bash
 cd backend
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-2. Install dependencies:
-```bash
+source venv/bin/activate
 pip install -r requirements.txt
-```
 
-3. Set up PostgreSQL database and update `.env` file
+# Настроить .env (скопировать из .env.example)
+cp .env.example .env
 
-4. Run database migrations:
-```bash
+# Запустить миграции
 alembic upgrade head
-```
 
-5. Start the backend server:
-```bash
+# Запустить сервер
 uvicorn app.main:app --reload
 ```
 
-#### Frontend Setup
+#### Фронтенд
 
-1. Install dependencies:
 ```bash
 cd frontend
 npm install
-```
 
-2. Create `.env.local` file from `.env.example`
+# Настроить окружение
+cp .env.example .env.local
 
-3. Start the development server:
-```bash
+# Запустить dev-сервер
 npm run dev
 ```
 
-## Available Make Commands
+#### Только базы данных (для локальной разработки)
 
 ```bash
-make help           # Show all available commands
-make install        # Install all dependencies
-make dev            # Start development servers
-make test           # Run all tests
-make build          # Build for production
-make docker-up      # Start Docker services
-make docker-down    # Stop Docker services
-make clean          # Clean temporary files
+# Поднять postgres и redis в Docker
+make db-up
+
+# Остановить
+make db-down
 ```
 
-## Project Structure
+## Команды Makefile
+
+```bash
+make help             # Все доступные команды
+make install          # Установить зависимости (бэк + фронт)
+make dev-backend      # Запустить бэкенд
+make dev-frontend     # Запустить фронтенд
+make test             # Запустить тесты
+make test-coverage    # Тесты с покрытием
+make build            # Сборка для продакшена
+
+# База данных
+make migrate          # Применить миграции
+make migrate-create   # Создать новую миграцию (autogenerate)
+make migrate-down     # Откатить последнюю миграцию
+make migrate-history  # История миграций
+
+# Docker (разработка)
+make docker-up        # Запустить все сервисы
+make docker-down      # Остановить
+make docker-build     # Пересобрать образы
+make docker-logs      # Логи всех сервисов
+make docker-restart   # Перезапустить
+make db-up            # Только postgres + redis
+
+# Docker (продакшен)
+make docker-prod-up   # Запустить продакшен-стек
+make docker-prod-down # Остановить
+
+# Утилиты
+make format           # Форматирование кода
+make lint             # Линтинг
+make clean            # Очистка кэшей
+make backup-db        # Бэкап БД
+make restore-db       # Восстановление БД
+```
+
+## Структура проекта
 
 ```
-FutureMail/
+TimeCapsule/
 ├── backend/
 │   ├── app/
-│   │   ├── api/          # API endpoints
-│   │   ├── core/         # Core configuration
-│   │   ├── db/           # Database configuration
-│   │   ├── models/       # SQLAlchemy models
-│   │   ├── schemas/      # Pydantic schemas
-│   │   ├── services/     # Business logic
-│   │   └── utils/        # Utility functions
-│   ├── tests/            # Backend tests
-│   └── requirements.txt  # Python dependencies
+│   │   ├── api/              # Эндпоинты (auth, users, capsules)
+│   │   ├── core/             # Конфигурация, безопасность, celery
+│   │   ├── crypto/           # AES-GCM, Shamir SSS, KDF (Argon2id)
+│   │   ├── db/               # Подключение к БД
+│   │   ├── domain/           # Бизнес-логика (машина состояний)
+│   │   ├── models/           # SQLAlchemy модели
+│   │   ├── schemas/          # Pydantic схемы
+│   │   └── services/         # Сервисный слой (CRUD)
+│   ├── alembic/              # Миграции
+│   ├── alembic.ini
+│   ├── Dockerfile
+│   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── components/   # React components
-│   │   ├── pages/        # Page components
-│   │   ├── services/     # API services
-│   │   ├── contexts/     # React contexts
-│   │   ├── hooks/        # Custom hooks
-│   │   ├── types/        # TypeScript types
-│   │   └── styles/       # Styling
-│   ├── public/           # Static assets
-│   └── package.json      # Node dependencies
-├── docker-compose.yml    # Docker configuration
-├── Makefile              # Project commands
-└── README.md             # Documentation
+│   │   ├── components/       # React-компоненты (Layout)
+│   │   ├── contexts/         # AuthContext
+│   │   ├── crypto/           # AES-GCM, Shamir SSS, KDF (Web Crypto)
+│   │   ├── pages/            # Страницы (Home, Dashboard, Capsule, ...)
+│   │   ├── services/         # API-клиенты (auth, capsules)
+│   │   ├── styles/           # Тема MUI (dark + glassmorphism)
+│   │   └── types/            # TypeScript типы
+│   ├── nginx.conf            # Конфиг nginx для prod
+│   ├── Dockerfile            # Multi-stage (dev + prod)
+│   └── package.json
+├── docker-compose.yml        # Dev-окружение
+├── docker-compose.prod.yml   # Продакшен-стек
+├── Makefile
+└── README.md
 ```
 
-## API Documentation
+## API-эндпоинты
 
-Once the backend is running, you can access the interactive API documentation at:
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
+### Аутентификация
+| Метод | URL | Описание |
+|-------|-----|----------|
+| POST | `/api/v1/auth/register` | Регистрация |
+| POST | `/api/v1/auth/login` | Вход (OAuth2 form) |
+| POST | `/api/v1/auth/refresh` | Обновление токена |
+| POST | `/api/v1/auth/logout` | Выход |
 
-## Testing
+### Пользователи
+| Метод | URL | Описание |
+|-------|-----|----------|
+| GET | `/api/v1/users/me` | Текущий пользователь |
+| PUT | `/api/v1/users/me` | Обновление профиля / смена пароля |
 
-Run tests for both frontend and backend:
+### Капсулы
+| Метод | URL | Описание |
+|-------|-----|----------|
+| POST | `/api/v1/capsules/` | Создать капсулу |
+| GET | `/api/v1/capsules/` | Мои капсулы |
+| GET | `/api/v1/capsules/{id}` | Детали капсулы |
+| POST | `/api/v1/capsules/{id}/transition` | Сменить состояние |
+| POST | `/api/v1/capsules/{id}/participants` | Добавить участника |
+| GET | `/api/v1/capsules/{id}/participants` | Список участников |
+| POST | `/api/v1/capsules/{id}/invite/accept` | Принять приглашение |
+| POST | `/api/v1/capsules/{id}/invite/decline` | Отклонить приглашение |
+| POST | `/api/v1/capsules/{id}/message` | Отправить сообщение |
+| GET | `/api/v1/capsules/{id}/message/status` | Статус сбора сообщений |
+| POST | `/api/v1/capsules/{id}/deposit` | Добавить депозит пароля |
+| POST | `/api/v1/capsules/{id}/unlock/submit` | Подать секрет |
+| GET | `/api/v1/capsules/{id}/unlock/status` | Статус разблокировки |
+| POST | `/api/v1/capsules/{id}/unlock/open` | Открыть капсулу |
+| GET | `/api/v1/capsules/{id}/messages` | Сообщения (после открытия) |
+| GET | `/api/v1/capsules/{id}/audit` | Аудит-лог |
+
+## Переменные окружения
+
+### Бэкенд (.env)
+| Переменная | По умолчанию | Описание |
+|-----------|-------------|----------|
+| `DATABASE_URL` | `postgresql+asyncpg://...` | Строка подключения к PostgreSQL |
+| `SECRET_KEY` | (случайная) | Секретный ключ для JWT |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Время жизни access-токена |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Время жизни refresh-токена |
+| `REDIS_URL` | `redis://localhost:6379` | Подключение к Redis |
+| `BACKEND_CORS_ORIGINS` | `[...]` | Разрешённые CORS-источники |
+| `SMTP_*` | — | Настройки SMTP для уведомлений |
+
+### Фронтенд (.env.local)
+| Переменная | По умолчанию | Описание |
+|-----------|-------------|----------|
+| `VITE_API_URL` | `http://localhost:8000` | URL бэкенда |
+| `VITE_APP_NAME` | `Time Capsule` | Название приложения |
+
+## Деплой в продакшен
+
+1. Создать `.env` файл с продакшен-значениями:
 ```bash
-make test
+POSTGRES_PASSWORD=secure_password_here
+SECRET_KEY=your-256-bit-secret-key
+BACKEND_CORS_ORIGINS='["https://your-domain.com"]'
+FRONTEND_URL=https://your-domain.com
+VITE_API_URL=https://your-domain.com/api/v1
 ```
 
-Run with coverage:
+2. Запустить продакшен-стек:
 ```bash
-make test-coverage
+make docker-prod-up
 ```
 
-## Development
+Продакшен-стек включает:
+- PostgreSQL с персистентным volume
+- Redis
+- Автоматические миграции при старте
+- Backend на uvicorn с 4 воркерами
+- Frontend через nginx (SPA + проксирование API)
+- Celery worker + beat для фоновых задач
+- `restart: unless-stopped` на всех сервисах
 
-1. Create a new branch for your feature:
-```bash
-git checkout -b feature/your-feature-name
-```
+## Лицензия
 
-2. Make your changes and commit:
-```bash
-git add .
-git commit -m "Add your feature"
-```
-
-3. Push to your branch:
-```bash
-git push origin feature/your-feature-name
-```
-
-4. Create a Pull Request
-
-## Environment Variables
-
-### Backend (.env)
-- `DATABASE_URL`: PostgreSQL connection string
-- `SECRET_KEY`: JWT secret key
-- `REDIS_URL`: Redis connection string
-- `SMTP_*`: Email configuration
-
-### Frontend (.env.local)
-- `VITE_API_URL`: Backend API URL
-
-## Deployment
-
-For production deployment:
-
-1. Update environment variables for production
-2. Build Docker images:
-```bash
-make docker-build
-```
-
-3. Deploy using docker-compose:
-```bash
-make deploy
-```
-
-## Contributing
-
-1. Fork the repository
-2. Create your feature branch
-3. Commit your changes
-4. Push to the branch
-5. Open a Pull Request
-
-## License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Support
-
-For issues and questions, please open an issue on GitHub.
-
-## Acknowledgments
-
-- FastAPI for the excellent web framework
-- React team for the UI library
-- Material-UI for the component library
+MIT License

@@ -6,13 +6,16 @@ python-multipart==0.0.18
 # Database
 sqlalchemy==2.0.36
 asyncpg==0.30.0
+greenlet==3.3.2
 alembic==1.14.0
 psycopg2-binary==2.9.10
 
-# Authentication
+# Authentication & Security
 python-jose[cryptography]==3.3.0
-passlib[bcrypt]==1.7.4
-python-multipart==0.0.18
+argon2-cffi==23.1.0
+
+# Cryptography (AES-GCM, Shamir SSS)
+cryptography==44.0.0
 
 # Validation
 pydantic==2.10.3

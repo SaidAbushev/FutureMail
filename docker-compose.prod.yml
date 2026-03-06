@@ -1,0 +1,131 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: timecapsule-postgres
+    environment:
+      POSTGRES_DB: timecapsule
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - timecapsule-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d timecapsule"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: timecapsule-redis
+    networks:
+      - timecapsule-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: timecapsule-migrate
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres/timecapsule"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - timecapsule-network
+    command: alembic upgrade head
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: timecapsule-backend
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres/timecapsule"
+      REDIS_URL: "redis://redis:6379"
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
+      PROJECT_NAME: "Time Capsule"
+      ACCESS_TOKEN_EXPIRE_MINUTES: "30"
+      REFRESH_TOKEN_EXPIRE_DAYS: "7"
+      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-'["https://your-domain.com"]'}
+      FRONTEND_URL: ${FRONTEND_URL:-https://your-domain.com}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+      - timecapsule-network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: prod
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
+        VITE_APP_NAME: "Time Capsule"
+    container_name: timecapsule-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - timecapsule-network
+    restart: unless-stopped
+
+  celery:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: timecapsule-celery
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres/timecapsule"
+      REDIS_URL: "redis://redis:6379"
+      SECRET_KEY: ${SECRET_KEY}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+      - timecapsule-network
+    command: celery -A app.core.celery:celery_app worker --loglevel=info --concurrency=2
+    restart: unless-stopped
+
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: timecapsule-celery-beat
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres/timecapsule"
+      REDIS_URL: "redis://redis:6379"
+      SECRET_KEY: ${SECRET_KEY}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+      - timecapsule-network
+    command: celery -A app.core.celery:celery_app beat --loglevel=info
+    restart: unless-stopped
+
+networks:
+  timecapsule-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

@@ -43,7 +43,7 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 async def root():
     """Root endpoint."""
     return {
-        "message": "Welcome to FutureMail API",
+        "message": "Welcome to Time Capsule API",
         "version": settings.VERSION,
         "docs": f"{settings.API_V1_STR}/docs"
     }

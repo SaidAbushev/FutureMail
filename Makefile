@@ -4,7 +4,7 @@
 PYTHON := python3
 PIP := pip
 NPM := npm
-DOCKER_COMPOSE := docker-compose
+DOCKER_COMPOSE := docker compose
 
 # Colors for terminal output
 GREEN := \033[0;32m
@@ -13,7 +13,7 @@ RED := \033[0;31m
 NC := \033[0m # No Color
 
 help: ## Show this help message
-	@echo '${GREEN}FutureMail Project Commands${NC}'
+	@echo '${GREEN}Time Capsule Project Commands${NC}'
 	@echo ''
 	@echo 'Usage:'
 	@echo '  make ${YELLOW}<target>${NC}'
@@ -50,7 +50,7 @@ dev-frontend: ## Run frontend development server
 # Build commands
 build: build-backend build-frontend ## Build both backend and frontend
 
-build-backend: ## Build backend
+build-backend: ## Build backend (compile check)
 	@echo "${GREEN}Building backend...${NC}"
 	cd backend && $(PYTHON) -m compileall app/
 
@@ -79,7 +79,7 @@ migrate: ## Run database migrations
 	@echo "${GREEN}Running database migrations...${NC}"
 	cd backend && ./venv/bin/alembic upgrade head
 
-migrate-create: ## Create a new migration
+migrate-create: ## Create a new migration (autogenerate)
 	@echo "${GREEN}Creating new migration...${NC}"
 	@read -p "Enter migration message: " msg; \
 	cd backend && ./venv/bin/alembic revision --autogenerate -m "$$msg"
@@ -88,8 +88,11 @@ migrate-down: ## Rollback last migration
 	@echo "${YELLOW}Rolling back last migration...${NC}"
 	cd backend && ./venv/bin/alembic downgrade -1
 
-# Docker commands
-docker-up: ## Start all services with docker-compose
+migrate-history: ## Show migration history
+	cd backend && ./venv/bin/alembic history --verbose
+
+# Docker commands (development)
+docker-up: ## Start all services with docker compose
 	@echo "${GREEN}Starting Docker services...${NC}"
 	$(DOCKER_COMPOSE) up -d
 
@@ -104,10 +107,32 @@ docker-build: ## Build Docker images
 docker-logs: ## Show Docker logs
 	$(DOCKER_COMPOSE) logs -f
 
+docker-logs-backend: ## Show backend logs only
+	$(DOCKER_COMPOSE) logs -f backend
+
+docker-restart: ## Restart all services
+	$(DOCKER_COMPOSE) restart
+
 docker-clean: ## Clean Docker containers, images, and volumes
 	@echo "${RED}Cleaning Docker resources...${NC}"
 	$(DOCKER_COMPOSE) down -v
 	docker system prune -af
+
+# Docker production commands
+docker-prod-up: ## Start production stack
+	@echo "${GREEN}Starting production services...${NC}"
+	$(DOCKER_COMPOSE) -f docker-compose.prod.yml up -d --build
+
+docker-prod-down: ## Stop production stack
+	$(DOCKER_COMPOSE) -f docker-compose.prod.yml down
+
+# Database services only (for local development without Docker app)
+db-up: ## Start only postgres and redis
+	@echo "${GREEN}Starting database services...${NC}"
+	$(DOCKER_COMPOSE) up -d postgres redis
+
+db-down: ## Stop database services
+	$(DOCKER_COMPOSE) stop postgres redis
 
 # Code quality commands
 format: format-backend format-frontend ## Format all code
@@ -143,16 +168,19 @@ clean: ## Clean temporary files and caches
 	find . -type d -name "dist" -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name "build" -exec rm -rf {} + 2>/dev/null || true
 
-init-db: ## Initialize database with sample data
-	@echo "${GREEN}Initializing database...${NC}"
-	cd backend && ./venv/bin/python -m app.db.init_db
-
 backup-db: ## Backup database
 	@echo "${GREEN}Creating database backup...${NC}"
 	@mkdir -p backups
 	@timestamp=$$(date +%Y%m%d_%H%M%S); \
-	docker exec futuremail-postgres pg_dump -U postgres futuremail > backups/backup_$$timestamp.sql
+	docker exec timecapsule-postgres pg_dump -U postgres timecapsule > backups/backup_$$timestamp.sql
 	@echo "${GREEN}Backup saved to backups/${NC}"
+
+restore-db: ## Restore database from latest backup
+	@echo "${YELLOW}Restoring database from latest backup...${NC}"
+	@latest=$$(ls -t backups/*.sql 2>/dev/null | head -1); \
+	if [ -z "$$latest" ]; then echo "${RED}No backup files found${NC}"; exit 1; fi; \
+	echo "Restoring from $$latest"; \
+	docker exec -i timecapsule-postgres psql -U postgres timecapsule < "$$latest"
 
 # Quick start commands
 setup: install migrate ## Initial project setup
@@ -173,11 +201,4 @@ env-frontend: ## Create frontend .env file from template
 	cp frontend/.env.example frontend/.env.local
 	@echo "${YELLOW}Please edit frontend/.env.local with your configuration${NC}"
 
-# Production commands
-deploy: ## Deploy to production (customize as needed)
-	@echo "${GREEN}Deploying to production...${NC}"
-	$(DOCKER_COMPOSE) -f docker-compose.prod.yml up -d --build
-
-logs: ## Show application logs
-	@echo "${GREEN}Showing application logs...${NC}"
-	tail -f backend/logs/*.log
+env: env-backend env-frontend ## Create all .env files from templates

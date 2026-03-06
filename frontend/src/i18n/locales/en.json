@@ -1,0 +1,223 @@
+{
+  "app": {
+    "name": "FutureMail",
+    "tagline": "Time Capsules"
+  },
+  "common": {
+    "error": "An error occurred",
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
+    "togglePassword": "Toggle password visibility",
+    "openDrawer": "Open menu",
+    "accountMenu": "Account menu"
+  },
+  "nav": {
+    "home": "Home",
+    "myCapsules": "My Capsules",
+    "createCapsule": "Create Capsule",
+    "profile": "Profile",
+    "login": "Sign In",
+    "register": "Sign Up",
+    "logout": "Logout"
+  },
+  "home": {
+    "heroTitle": "FutureMail",
+    "heroSubtitle": "Collective encrypted messages sealed by cryptography and time",
+    "getStarted": "Get Started",
+    "signIn": "Sign In",
+    "createCapsule": "Create Capsule",
+    "features": {
+      "encryption": {
+        "title": "End-to-End Encryption",
+        "description": "Messages encrypted with AES-256-GCM. Server never sees plaintext."
+      },
+      "collective": {
+        "title": "Collective Capsules",
+        "description": "Create group capsules where each participant contributes a message."
+      },
+      "threshold": {
+        "title": "Threshold Cryptography",
+        "description": "Shamir Secret Sharing ensures k-of-n participants must agree to open."
+      },
+      "timeLocked": {
+        "title": "Time-Locked",
+        "description": "Set an opening date. The capsule stays sealed until conditions are met."
+      }
+    },
+    "howItWorks": "How It Works",
+    "steps": {
+      "create": {
+        "title": "Create & Invite",
+        "description": "Create a capsule and invite participants. Set the threshold and opening date."
+      },
+      "encrypt": {
+        "title": "Encrypt & Seal",
+        "description": "Each participant writes a message and sets a secret. Messages are encrypted client-side."
+      },
+      "unlock": {
+        "title": "Unlock Together",
+        "description": "When enough secrets are submitted and the date arrives, the capsule opens."
+      }
+    },
+    "cta": {
+      "title": "Seal Your Memories",
+      "description": "Create a cryptographic time capsule with friends and family",
+      "signUp": "Sign Up Now"
+    }
+  },
+  "auth": {
+    "signIn": "Sign In",
+    "signUp": "Sign Up",
+    "email": "Email Address",
+    "password": "Password",
+    "confirmPassword": "Confirm Password",
+    "signingIn": "Signing in...",
+    "creatingAccount": "Creating Account...",
+    "noAccount": "Don't have an account?",
+    "hasAccount": "Already have an account?",
+    "errors": {
+      "emailRequired": "Email is required",
+      "emailInvalid": "Invalid email",
+      "passwordRequired": "Password is required",
+      "passwordMin": "Password must be at least 8 characters",
+      "passwordMatch": "Passwords must match",
+      "confirmRequired": "Confirm password is required",
+      "loginFailed": "Failed to login",
+      "registerFailed": "Failed to register"
+    }
+  },
+  "dashboard": {
+    "title": "My Capsules",
+    "createNew": "Create New Capsule",
+    "empty": {
+      "title": "No capsules yet",
+      "description": "Create your first encrypted time capsule",
+      "cta": "Create Your First Capsule"
+    },
+    "view": "View",
+    "opens": "Opens",
+    "opened": "Opened",
+    "created": "Created",
+    "states": {
+      "invitation": "Inviting",
+      "message_collection": "Collecting Messages",
+      "deposit_collection": "Collecting Deposits",
+      "sealed": "Sealed",
+      "opened": "Opened",
+      "cancelled": "Cancelled"
+    },
+    "loadError": "Failed to load capsules"
+  },
+  "create": {
+    "title": "Create Capsule",
+    "capsuleTitle": "Capsule Title",
+    "description": "Description (optional)",
+    "threshold": "How many people are needed to open?",
+    "thresholdHelp": "The capsule will only open when {{count}} participants confirm. Others won't be able to open it without them.",
+    "setOpeningDate": "Set opening date",
+    "openingDate": "Opening Date",
+    "submit": "Create Capsule",
+    "creating": "Creating...",
+    "errors": {
+      "titleRequired": "Title is required",
+      "thresholdMin": "At least 2 people are required",
+      "createFailed": "Failed to create capsule"
+    }
+  },
+  "capsule": {
+    "notFound": "Capsule not found",
+    "steps": {
+      "invitation": "Invitation",
+      "messages": "Messages",
+      "deposits": "Deposits",
+      "sealed": "Sealed",
+      "opened": "Opened"
+    },
+    "info": {
+      "threshold": "Threshold",
+      "participants": "Participants",
+      "opens": "Opens",
+      "created": "Created",
+      "of": "of"
+    },
+    "participants": {
+      "title": "Participants",
+      "emailLabel": "Email address",
+      "invite": "Invite",
+      "accepted": "accepted",
+      "declined": "declined",
+      "pending": "pending"
+    },
+    "inviteBanner": "You have been invited to this capsule",
+    "accept": "Accept",
+    "decline": "Decline",
+    "messages": {
+      "title": "Message Collection",
+      "submitted": "{{count}} / {{total}} messages submitted",
+      "saveKey": "Save your encryption key!",
+      "keyWarning": "You will need this key to decrypt messages when the capsule is opened. It is not stored on the server.",
+      "placeholder": "Your message for the capsule",
+      "submit": "Submit Message"
+    },
+    "deposits": {
+      "title": "Password Deposits",
+      "addTitle": "Add Password Deposit",
+      "descriptionLabel": "Description (e.g. where the password is stored)",
+      "latitude": "Latitude (optional)",
+      "longitude": "Longitude (optional)",
+      "noDescription": "No description",
+      "noCoordinates": "No coordinates",
+      "submit": "Submit Deposit"
+    },
+    "unlock": {
+      "title": "Unlock Progress",
+      "submitted": "{{count}} / {{total}} secrets submitted",
+      "secretLabel": "Your capsule secret",
+      "submit": "Submit",
+      "openCapsule": "Open Capsule"
+    },
+    "opened": {
+      "title": "Messages",
+      "decryptKeyLabel": "Decryption key (base64)",
+      "decrypt": "Decrypt",
+      "invalidKey": "Invalid key format",
+      "wrongKey": "Decryption failed — wrong key or different encryption key",
+      "hint": "Messages are encrypted. Enter the encryption key above to decrypt.",
+      "submittedAt": "Submitted"
+    },
+    "admin": {
+      "title": "Admin Actions",
+      "startMessages": "Start Message Collection",
+      "startDeposits": "Start Deposit Collection",
+      "sealCapsule": "Seal Capsule",
+      "cancelCapsule": "Cancel Capsule",
+      "deleteCapsule": "Delete Capsule",
+      "deleteConfirmTitle": "Delete capsule?",
+      "deleteConfirmText": "This capsule and all its data will be permanently deleted. This action cannot be undone.",
+      "cancel": "Cancel",
+      "delete": "Delete"
+    }
+  },
+  "profile": {
+    "title": "Profile",
+    "accountInfo": "Account Info",
+    "verified": "Verified",
+    "notVerified": "Not verified",
+    "memberSince": "Member since {{date}}",
+    "changePassword": "Change Password",
+    "currentPassword": "Current Password",
+    "newPassword": "New Password",
+    "confirmNewPassword": "Confirm New Password",
+    "submit": "Change Password",
+    "changing": "Changing...",
+    "success": "Password changed successfully",
+    "errors": {
+      "currentRequired": "Current password is required",
+      "newRequired": "New password is required",
+      "newMin": "Password must be at least 8 characters",
+      "confirmRequired": "Confirm password is required",
+      "confirmMatch": "Passwords must match",
+      "changeFailed": "Failed to change password"
+    }
+  }
+}
